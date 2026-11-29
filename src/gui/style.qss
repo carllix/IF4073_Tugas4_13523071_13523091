@@ -1,0 +1,182 @@
+* {
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    color: #1C2626;
+}
+
+#root {
+    background: #E6EAE7;
+}
+
+#header {
+    background: #F6F7F5;
+    border-bottom: 1px solid #C9D0CC;
+}
+
+#title {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+#status {
+    color: #5A6866;
+}
+
+#status[warn="true"] {
+    color: #8A4F00;
+}
+
+#sidebar {
+    background: #F6F7F5;
+    border-right: 1px solid #C9D0CC;
+}
+
+#fieldLabel {
+    color: #5A6866;
+}
+
+QPushButton[segment] {
+    padding: 0 10px;
+    border: 1px solid #C9D0CC;
+    background: #F6F7F5;
+    color: #1C2626;
+}
+
+QPushButton[segment="left"] {
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+}
+
+QPushButton[segment="right"] {
+    border-left: none;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+QPushButton[segment]:hover {
+    background: #E6EAE7;
+}
+
+QPushButton[segment]:checked {
+    background: #1C2626;
+    border-color: #1C2626;
+    color: #F6F7F5;
+}
+
+QPushButton[segment]:disabled {
+    color: #98A39F;
+    background: #F6F7F5;
+}
+
+#hint {
+    font-size: 12px;
+    color: #5A6866;
+}
+
+#openButton {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #C9D0CC;
+    border-radius: 6px;
+    background: #F6F7F5;
+}
+
+#openButton:hover {
+    background: #E6EAE7;
+}
+
+#fileName {
+    color: #5A6866;
+}
+
+#paramValue {
+    font-weight: 600;
+}
+
+QSlider::groove:horizontal {
+    height: 3px;
+    background: #C9D0CC;
+}
+
+QSlider::sub-page:horizontal {
+    background: #1C2626;
+}
+
+QSlider::handle:horizontal {
+    width: 14px;
+    margin: -6px 0;
+    border-radius: 7px;
+    background: #A35F00;
+}
+
+#runButton {
+    border: none;
+    border-radius: 6px;
+    background: #1C2626;
+    color: #F6F7F5;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#runButton:hover {
+    background: #33403F;
+}
+
+#runButton[running="true"] {
+    background: #A3261C;
+}
+
+#panelTitle {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#imageView {
+    background: #D7DDD9;
+    border-radius: 4px;
+    color: #5A6866;
+}
+
+#cameraView {
+    background: #1C2626;
+    border-radius: 4px;
+    color: #C9D0CC;
+}
+
+#cameraStatus {
+    color: #5A6866;
+}
+
+#cameraStatus[live="true"] {
+    color: #A3261C;
+    font-weight: 600;
+}
+
+#stepCaption {
+    font-size: 12px;
+    color: #5A6866;
+}
+
+#results {
+    border-top: 1px solid #C9D0CC;
+}
+
+#statCaption {
+    font-size: 12px;
+    color: #5A6866;
+}
+
+#predictionValue {
+    font-size: 30px;
+    font-weight: 700;
+    color: #8A4F00;
+}
+
+#predictionValue[miss="true"] {
+    color: #5A6866;
+}
+
+#statValue {
+    font-size: 16px;
+    font-weight: 500;
+}
