@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 from ultralytics import YOLO
 
@@ -8,6 +10,8 @@ class YoloRecognizer(Recognizer):
     name = "YOLO"
 
     def __init__(self, weights, conf: float = 0.25, iou: float = 0.7, imgsz: int = 640, device: str = "cpu"):
+        if not Path(weights).exists():
+            raise FileNotFoundError(f"weights not found: {weights}")
         self.model = YOLO(str(weights))
         super().__init__(list(self.model.names.values()))
         self.conf = conf

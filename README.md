@@ -56,6 +56,8 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit.
 ```
 .
 ├── main.py              # GUI entry point
+├── train_yolo.py        # YOLO fine-tuning
+├── evaluate.py          # evaluation on a dataset split
 ├── pyproject.toml       # dependencies
 ├── uv.lock              # locked versions
 ├── assets/              # GUI icons and images
@@ -63,7 +65,9 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit.
 │   ├── core/            # base class, dataset loader, metrics
 │   ├── rps/             # classical rock-paper-scissors recognizer
 │   ├── cards/           # classical playing card recognizer
-│   └── gui/             # PySide6 window, webcam view, stylesheet
+│   ├── gui/             # PySide6 window, controller, stylesheet
+│   ├── yolo.py          # YOLO recognizer for both problems
+│   └── recognizers.py   # picks the recognizer for a problem and method
 ├── models/              # trained YOLO weights, classifiers and templates
 ├── dataset/             # official dataset (not in git)
 ├── results/             # metrics, confusion matrices and sample predictions
@@ -113,7 +117,7 @@ dataset/
 └── playing-cards/
 ```
 
-Each dataset is already split 70/20/10 into `train`, `valid` and `test`, with YOLO TXT labels, `annotations.csv` and `data.yaml`.
+Each dataset is already split 70/20/10 into `train`, `valid` and `test`, with YOLO TXT labels, `manifest.csv` and `data.yaml`.
 
 | Dataset | Classes | Train | Valid | Test | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -148,25 +152,35 @@ The split is used as is. The train set is used to train models and build templat
    ```
 
 4. In the app:
-   1. Lorem ipsum dolor sit amet.
-   2. Lorem ipsum dolor sit amet.
-   3. Lorem ipsum dolor sit amet.
+   1. Pick the **Problem** (rock-paper-scissors or playing cards) and the **Method** (classical or YOLO).
+   2. Pick the **Source**. Webcam is only available for YOLO.
+   3. Click **Open image…** and select an image. For YOLO, the confidence and IoU thresholds can be changed in the sidebar.
+   4. Click **Recognize**. The app shows the intermediate steps (classical) or the detection (YOLO), the predicted label, the confidence and the processing time.
 
 ### Training
 
+The trained models are already in `models/`, so this is only needed to reproduce them.
+
 ```bash
-uv run lorem.py
+uv run train_yolo.py --task rps                    # or --task cards
+uv run train_yolo.py --task rps --model yolo11n.pt # try another pretrained model
+uv run train_yolo.py --task rps --save             # copy best.pt to models/yolo_rps.pt
 ```
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+Each run is saved to `runs/<task>_<model>/`. The train split updates the weights and the valid split is only used to pick the best checkpoint. Other options: `--epochs`, `--imgsz`, `--batch`, `--patience`, `--device`, `--name`.
+
+Lorem ipsum dolor sit amet (classical training).
 
 ### Evaluation
 
 ```bash
-uv run lorem.py
+uv run evaluate.py --task rps --method classic                 # test split
+uv run evaluate.py --task rps --method yolo
+uv run evaluate.py --task rps --method yolo --split valid --conf 0.4
+uv run evaluate.py --task rps --method yolo --split valid --weights runs/rps_yolo26n/weights/best.pt
 ```
 
-Results are saved to `results/`.
+`--task` is `rps` or `cards`, `--method` is `classic` or `yolo`. The script reports accuracy, macro F1 over all classes, the number of failed recognitions (counted as wrong) and the mean processing time per image. For YOLO it also reports mAP50 and mAP50-95. Results are saved to `results/<task>_<method>_<split>/` (`predictions.csv`, `confusion_matrix.png`, `metrics.json`).
 
 ---
 

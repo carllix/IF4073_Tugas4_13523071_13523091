@@ -4,7 +4,7 @@ from src.core.base import Prediction, Recognizer
 
 
 class RPSClassic(Recognizer):
-    name = "Classical"
+    name = "Not implemented yet"
 
     def __init__(self, classes: list[str]):
         super().__init__(classes)
