@@ -176,11 +176,13 @@ Lorem ipsum dolor sit amet (classical training).
 ```bash
 uv run evaluate.py --task rps --method classic                 # test split
 uv run evaluate.py --task rps --method yolo
-uv run evaluate.py --task rps --method yolo --split valid --conf 0.4
 uv run evaluate.py --task rps --method yolo --split valid --weights runs/rps_yolo26n/weights/best.pt
+uv run evaluate.py --task rps --method yolo --split valid --conf 0.1 0.25 0.4 0.5 --iou 0.5 0.7
 ```
 
 `--task` is `rps` or `cards`, `--method` is `classic` or `yolo`. The script reports accuracy, macro F1 over all classes, the number of failed recognitions (counted as wrong) and the mean processing time per image. For YOLO it also reports mAP50 and mAP50-95. Results are saved to `results/<task>_<method>_<split>/` (`predictions.csv`, `confusion_matrix.png`, `metrics.json`).
+
+Passing several `--conf` or `--iou` values tries every combination and saves the table to `sweep.csv`. The chosen YOLO thresholds are stored per task in `models/config.json`, which the app and the evaluation read by default.
 
 ---
 

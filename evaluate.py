@@ -38,6 +38,30 @@ def run(recognizer, samples) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def sweep(recognizer, samples, classes, confs, ious) -> pd.DataFrame:
+    recognizer.save_steps = False
+    y_true = [s.label for s in samples]
+    rows = []
+    for conf in confs:
+        for iou in ious:
+            recognizer.conf, recognizer.iou = conf, iou
+            y_pred, boxes = [], 0
+            for s in samples:
+                y_pred.append(recognizer.predict(s.load_image()).label)
+                boxes += recognizer.num_detections
+            m = compute_metrics(y_true, y_pred, classes)
+            rows.append({
+                "conf": conf,
+                "iou": iou,
+                "accuracy": round(m["accuracy"], 4),
+                "macro_f1": round(m["macro_f1"], 4),
+                "failed": m["failed"],
+                "boxes_per_image": round(boxes / len(samples), 2),
+            })
+            print(rows[-1])
+    return pd.DataFrame(rows)
+
+
 def yolo_map(model, task: str, split: str, out_dir: Path) -> dict:
     split = "val" if split == "valid" else split
     metrics = model.val(data=str(data_yaml(task)), split=split, project=str(out_dir), name="map", exist_ok=True, verbose=False)
@@ -49,21 +73,21 @@ def main():
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--method", choices=METHODS, required=True)
     parser.add_argument("--split", choices=SPLITS, default="test")
-    parser.add_argument("--conf", type=float, help="YOLO confidence threshold")
+    parser.add_argument("--conf", type=float, nargs="+", help="YOLO confidence threshold(s)")
+    parser.add_argument("--iou", type=float, nargs="+", help="YOLO NMS IoU threshold(s)")
     parser.add_argument("--weights", type=Path, help="YOLO weights, default models/yolo_<task>.pt")
     args = parser.parse_args()
 
     kwargs = {}
-    if args.conf is not None:
-        kwargs["conf"] = args.conf
+    if args.conf and len(args.conf) == 1:
+        kwargs["conf"] = args.conf[0]
+    if args.iou and len(args.iou) == 1:
+        kwargs["iou"] = args.iou[0]
     if args.weights:
         kwargs["weights"] = args.weights
     recognizer = load_recognizer(args.task, args.method, **kwargs)
     classes = load_classes(args.task)
     samples = load_split(args.task, args.split)
-
-    df = run(recognizer, samples)
-    m = compute_metrics(df["true"].tolist(), df["pred"].tolist(), classes)
 
     out_dir = RESULTS_DIR / f"{args.task}_{args.method}_{args.split}"
     if args.weights:
@@ -71,6 +95,15 @@ def main():
         tag = args.weights.parent.parent.name if args.weights.parent.name == "weights" else args.weights.stem
         out_dir = out_dir.with_name(f"{out_dir.name}_{tag}")
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.method == "yolo" and (len(args.conf or []) > 1 or len(args.iou or []) > 1):
+        df = sweep(recognizer, samples, classes, args.conf or [recognizer.conf], args.iou or [recognizer.iou])
+        df.to_csv(out_dir / "sweep.csv", index=False)
+        print(df.sort_values(["macro_f1", "boxes_per_image"], ascending=[False, True]).to_string(index=False))
+        return
+
+    df = run(recognizer, samples)
+    m = compute_metrics(df["true"].tolist(), df["pred"].tolist(), classes)
     df.to_csv(out_dir / "predictions.csv", index=False)
     title = f"{args.task} {args.method} ({args.split}, acc {m['accuracy']:.3f})"
     plot_confusion_matrix(m["confusion_matrix"], classes, title, out_dir / "confusion_matrix.png")
@@ -87,8 +120,9 @@ def main():
     }
     if args.method == "yolo":
         summary["conf"] = recognizer.conf
+        summary["iou"] = recognizer.iou
         weights = args.weights or MODELS_DIR / f"yolo_{args.task}.pt"
-        summary["weights"] = str(weights)
+        summary["weights"] = str(Path(weights).resolve().relative_to(RESULTS_DIR.parent))
         summary.update({k: round(v, 4) for k, v in yolo_map(recognizer.model, args.task, args.split, out_dir).items()})
 
     (out_dir / "metrics.json").write_text(json.dumps(summary, indent=2))
