@@ -3,9 +3,8 @@ from pathlib import Path
 import cv2
 import joblib
 import numpy as np
-from skimage.data import lbp_frontal_face_cascade_filename
 from skimage.exposure import rescale_intensity
-from skimage.feature import Cascade, hog
+from skimage.feature import hog
 
 from src.core.base import Prediction, Recognizer
 
@@ -18,7 +17,8 @@ ASPECTS = [0.5, 0.75, 1.0, 1.4, 2.0, 2.8]  # width / height
 TOP_K = 60
 BACKGROUND = "background"
 
-face_cascade = Cascade(lbp_frontal_face_cascade_filename())
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+hog_descriptor = cv2.HOGDescriptor((WIN, WIN), (2 * CELL, 2 * CELL), (CELL, CELL), (CELL, CELL), 9)
 
 
 def resize(image: np.ndarray) -> np.ndarray:
@@ -33,13 +33,11 @@ def skin_mask(image: np.ndarray) -> np.ndarray:
 
 
 def find_face(gray: np.ndarray) -> np.ndarray | None:
-    faces = face_cascade.detect_multi_scale(
-        gray, scale_factor=1.2, step_ratio=1, min_size=(30, 30), max_size=(300, 300), min_neighbor_number=3
-    )
-    if not faces:
+    faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(24, 24))
+    if len(faces) == 0:
         return None
-    f = max(faces, key=lambda f: f["width"] * f["height"])
-    return np.array([f["c"], f["r"], f["c"] + f["width"], f["r"] + f["height"]])
+    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+    return np.array([x, y, x + w, y + h])
 
 
 def box_iou(boxes: np.ndarray, box) -> np.ndarray:
@@ -50,15 +48,10 @@ def box_iou(boxes: np.ndarray, box) -> np.ndarray:
     return inter / (area + (box[2] - box[0]) * (box[3] - box[1]) - inter)
 
 
-def hog_cells(gray: np.ndarray) -> np.ndarray:
-    return hog(gray, 9, (CELL, CELL), (2, 2), feature_vector=False)
-
-
 def sliding_windows(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     integral = cv2.integral(skin_mask(image))
     H, W = gray.shape
-    n = WIN // CELL - 1  # blocks per window side
     all_boxes, all_feats = [], []
 
     for side in SIDES:
@@ -66,16 +59,14 @@ def sliding_windows(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             bw, bh = side * np.sqrt(aspect), side / np.sqrt(aspect)
             if bw > W or bh > H:
                 continue
-            # stretch the image so this window shape becomes WIN x WIN
             sx, sy = WIN / bw, WIN / bh
             level = cv2.resize(gray, (int(W * sx), int(H * sy)), interpolation=cv2.INTER_AREA)
-            blocks = hog_cells(level)
-            ny, nx = blocks.shape[0] - n + 1, blocks.shape[1] - n + 1
-            if ny < 1 or nx < 1:
+            if level.shape[0] < WIN or level.shape[1] < WIN:
                 continue
 
-            feats = np.lib.stride_tricks.sliding_window_view(blocks, (n, n), axis=(0, 1))
-            feats = feats.reshape(ny * nx, -1)
+            feats = hog_descriptor.compute(level, (CELL, CELL)).reshape(-1, hog_descriptor.getDescriptorSize())
+            nx = (level.shape[1] - WIN) // CELL + 1
+            ny = (level.shape[0] - WIN) // CELL + 1
             ys, xs = np.mgrid[0:ny, 0:nx]
             x1, y1 = xs.ravel() * CELL / sx, ys.ravel() * CELL / sy
             boxes = np.stack([x1, y1, np.minimum(x1 + bw, W), np.minimum(y1 + bh, H)], 1).astype(int)
@@ -91,17 +82,9 @@ def sliding_windows(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def patch_features(image: np.ndarray, box) -> np.ndarray:
     x1, y1, x2, y2 = map(int, box)
-    H, W = image.shape[:2]
-    sx, sy = WIN / (x2 - x1), WIN / (y2 - y1)
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    level = cv2.resize(gray, (int(W * sx), int(H * sy)), interpolation=cv2.INTER_AREA)
-    blocks = hog_cells(level)
-
-    n = WIN // CELL - 1
-    cx = min(round(x1 * sx / CELL), blocks.shape[1] - n)
-    cy = min(round(y1 * sy / CELL), blocks.shape[0] - n)
-    feats = np.lib.stride_tricks.sliding_window_view(blocks[cy:cy + n, cx:cx + n], (n, n), axis=(0, 1))
-    return np.hstack([feats.ravel(), [skin_mask(image[y1:y2, x1:x2]).mean()]]).astype(np.float32)
+    patch = image[y1:y2, x1:x2]
+    gray = cv2.resize(cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY), (WIN, WIN), interpolation=cv2.INTER_AREA)
+    return np.hstack([hog_descriptor.compute(gray).ravel(), [skin_mask(patch).mean()]]).astype(np.float32)
 
 
 def face_prior(boxes: np.ndarray, face: np.ndarray) -> np.ndarray:

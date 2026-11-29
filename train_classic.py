@@ -1,6 +1,7 @@
 import argparse
 import time
 
+import cv2
 import joblib
 import numpy as np
 from joblib import Parallel, delayed
@@ -125,9 +126,9 @@ def train_rps_detector(C: float, jobs: int):
         linear = linear_svm(X, y)
         print(f"hard negative round {i + 1}: {len(y)} samples, {time.time() - start:.0f}s")
 
-    faces = [detector.find_face(detector.cv2.cvtColor(im, detector.cv2.COLOR_BGR2GRAY)) for im in images]
+    faces = [detector.find_face(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)) for im in images]
     rel = np.vstack([detector.face_prior(b[None], f) for b, f in zip(boxes, faces) if f is not None])
-    model = {"linear": linear, "prior": (np.percentile(rel, 5, 0), np.percentile(rel, 95, 0))}
+    model = {"linear": linear, "prior": (np.percentile(rel, 1, 0), np.percentile(rel, 99, 0))}
     print(f"faces found {len(rel)}/{len(images)}, prior {model['prior']}")
 
     X, y = hand_patches(run, images, boxes, labels, n_jitter=2)

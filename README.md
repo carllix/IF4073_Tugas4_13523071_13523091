@@ -87,7 +87,7 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 
 | Library | Version | Used for |
 | --- | --- | --- |
-| `opencv-python` | 5.1 | Image processing |
+| `opencv-contrib-python` | 5.1 | Image processing, HOG, Haar cascade |
 | `numpy` | 2.5 | Array operations |
 | `scikit-image` | 0.26 | Feature extraction |
 | `scikit-learn` | 1.9 | Classical classifiers and metrics |
