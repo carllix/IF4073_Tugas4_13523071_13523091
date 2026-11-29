@@ -1,0 +1,18 @@
+[project]
+name = "paralens"
+version = "0.1.0"
+description = "Rock-paper-scissors gesture and playing card recognition with classical methods and YOLO"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "joblib>=1.6.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python>=5.1.0.95",
+    "pandas>=3.1.1",
+    "pyside6-essentials>=6.12.0",
+    "pyyaml>=6.0.4",
+    "scikit-image>=0.26.0",
+    "scikit-learn>=1.9.1",
+    "ultralytics>=8.4.220",
+]

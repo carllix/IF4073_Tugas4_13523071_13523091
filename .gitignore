@@ -1,0 +1,18 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+
+# dataset
+dataset/*
+!dataset/.gitkeep
+*.zip
+
+# output training
+runs/
+/yolo*.pt
+
+# editor
+.DS_Store
+.vscode/
+.idea/
