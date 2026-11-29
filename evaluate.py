@@ -8,7 +8,7 @@ import pandas as pd
 from src.core.base import Prediction
 from src.core.dataset import SPLITS, TASKS, data_yaml, load_classes, load_split
 from src.core.metrics import compute_metrics, plot_confusion_matrix
-from src.recognizers import METHODS, MODELS_DIR, load_recognizer
+from src.recognizers import METHODS, MODELS_DIR, VARIANTS, load_recognizer
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
@@ -72,6 +72,7 @@ def main():
     parser = argparse.ArgumentParser(description="Evaluate a recognizer on one split")
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--method", choices=METHODS, required=True)
+    parser.add_argument("--variant", choices=sorted({v for vs in VARIANTS.values() for v in vs}), help="classical variant, rps only")
     parser.add_argument("--split", choices=SPLITS, default="test")
     parser.add_argument("--conf", type=float, nargs="+", help="YOLO confidence threshold(s)")
     parser.add_argument("--iou", type=float, nargs="+", help="YOLO NMS IoU threshold(s)")
@@ -85,11 +86,12 @@ def main():
         kwargs["iou"] = args.iou[0]
     if args.weights:
         kwargs["weights"] = args.weights
-    recognizer = load_recognizer(args.task, args.method, **kwargs)
+    recognizer = load_recognizer(args.task, args.method, args.variant, **kwargs)
     classes = load_classes(args.task)
     samples = load_split(args.task, args.split)
 
-    out_dir = RESULTS_DIR / f"{args.task}_{args.method}_{args.split}"
+    name = f"{args.task}_{args.method}_{args.variant}" if args.variant else f"{args.task}_{args.method}"
+    out_dir = RESULTS_DIR / f"{name}_{args.split}"
     if args.weights:
         # runs/<name>/weights/best.pt -> <name>
         tag = args.weights.parent.parent.name if args.weights.parent.name == "weights" else args.weights.stem
@@ -111,6 +113,7 @@ def main():
     summary = {
         "task": args.task,
         "method": args.method,
+        "variant": args.variant,
         "split": args.split,
         "images": len(df),
         "accuracy": round(m["accuracy"], 4),

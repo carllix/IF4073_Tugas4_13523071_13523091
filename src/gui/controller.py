@@ -9,10 +9,11 @@ from src.core.base import Prediction, Recognizer
 from src.core.dataset import TASKS, load_classes, task_dir
 from src.gui.webcam import CameraWorker
 from src.gui.window import MainWindow
-from src.recognizers import METHODS, load_recognizer
+from src.recognizers import METHODS, VARIANTS, load_recognizer
 
 TASK_NAMES = {"rps": "rock paper scissors", "cards": "cards"}
 METHOD_NAMES = {"classic": "classical", "yolo": "YOLO"}
+VARIANT_NAMES = {"global": "global HOG", "detector": "HOG detector"}
 
 
 class DummyRecognizer(Recognizer):
@@ -31,6 +32,7 @@ class Controller:
         self.window = window
         self.problem = "rps"
         self.method = "classic"
+        self.variant = VARIANTS["rps"][0]
         self.source = "image"
         self.image = None
         self.camera = None
@@ -46,6 +48,8 @@ class Controller:
             button.clicked.connect(lambda _, k=key: self.set_problem(k))
         for key, button in window.method_buttons.items():
             button.clicked.connect(lambda _, k=key: self.set_method(k))
+        for key, button in window.variant_buttons.items():
+            button.clicked.connect(lambda _, k=key: self.set_variant(k))
         for key, button in window.source_buttons.items():
             button.clicked.connect(lambda _, k=key: self.set_source(k))
         window.choose_button.clicked.connect(self.choose_image)
@@ -58,27 +62,38 @@ class Controller:
         recognizers, missing = {}, []
         for task in TASKS:
             for method in METHODS:
-                try:
-                    recognizers[task, method] = load_recognizer(task, method)
-                except FileNotFoundError:
-                    recognizers[task, method] = DummyRecognizer(load_classes(task))
-                    missing.append(f"{METHOD_NAMES[method]} for {TASK_NAMES[task]}")
+                variants = VARIANTS.get(task, [None]) if method == "classic" else [None]
+                for variant in variants:
+                    try:
+                        recognizers[task, method, variant] = load_recognizer(task, method, variant)
+                    except FileNotFoundError:
+                        recognizers[task, method, variant] = DummyRecognizer(load_classes(task))
+                        name = VARIANT_NAMES.get(variant, METHOD_NAMES[method])
+                        missing.append(f"{name} for {TASK_NAMES[task]}")
         return recognizers, missing
+
+    def has_variants(self, method: str) -> bool:
+        return method == "classic" and self.problem in VARIANTS
+
+    def get_recognizer(self, method: str) -> Recognizer:
+        variant = self.variant if self.has_variants(method) else None
+        return self.recognizers[self.problem, method, variant]
 
     @property
     def recognizer(self) -> Recognizer:
-        return self.recognizers[self.problem, self.method]
+        return self.get_recognizer(self.method)
 
     def apply_thresholds(self):
-        yolo = self.recognizers[self.problem, "yolo"]
+        yolo = self.get_recognizer("yolo")
         if hasattr(yolo, "conf"):
             yolo.conf = self.window.conf_slider.value() / 100
             yolo.iou = self.window.iou_slider.value() / 100
 
     def update_view(self):
-        yolo = self.recognizers[self.problem, "yolo"]
+        yolo = self.get_recognizer("yolo")
         if hasattr(yolo, "conf"):
             self.window.set_thresholds(yolo.conf, yolo.iou)
+        self.window.show_variants(self.has_variants(self.method))
         self.window.set_mode(self.method, self.source)
         self.window.clear_result()
 
@@ -95,6 +110,10 @@ class Controller:
         if method == "classic" and self.source == "webcam":
             self.source = "image"
             self.window.source_buttons["image"].setChecked(True)
+        self.update_view()
+
+    def set_variant(self, variant: str):
+        self.variant = variant
         self.update_view()
 
     def set_source(self, source: str):
