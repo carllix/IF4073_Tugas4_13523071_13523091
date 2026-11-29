@@ -35,7 +35,7 @@ The GUI takes an input image, lets you pick the problem and the method, and show
 
 | Method | Pipeline |
 | --- | --- |
-| Classical | Lorem ipsum dolor sit amet |
+| Classical | Grayscale, resize to 160×96, HOG over the whole image, SVM (RBF kernel) |
 | YOLO | Lorem ipsum dolor sit amet |
 
 **Playing cards**
@@ -57,6 +57,7 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 .
 ├── main.py              # GUI entry point
 ├── train_yolo.py        # YOLO fine-tuning
+├── train_classic.py     # classical model training
 ├── evaluate.py          # evaluation on a dataset split
 ├── pyproject.toml       # dependencies
 ├── uv.lock              # locked versions
@@ -100,7 +101,7 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 | --- | --- | --- |
 | YOLO rock-paper-scissors | Lorem ipsum | `models/lorem.pt` |
 | YOLO playing cards | Lorem ipsum | `models/lorem.pt` |
-| Classical rock-paper-scissors | Lorem ipsum | `models/lorem` |
+| Classical rock-paper-scissors | HOG + SVM (scikit-learn) | `models/rps_classic.joblib` |
 | Classical playing cards | Lorem ipsum | `models/lorem` |
 
 All trained models are included, so the app runs without retraining.
@@ -169,7 +170,12 @@ uv run train_yolo.py --task rps --save             # copy best.pt to models/yolo
 
 Each run is saved to `runs/<task>_<model>/`. The train split updates the weights and the valid split is only used to pick the best checkpoint. Other options: `--epochs`, `--imgsz`, `--batch`, `--patience`, `--device`, `--name`.
 
-Lorem ipsum dolor sit amet (classical training).
+```bash
+uv run train_classic.py --task rps          # HOG + SVM, saves models/rps_classic.joblib
+uv run train_classic.py --task rps --C 3    # another SVM regularization
+```
+
+The model is fitted on the train split only (with horizontal flips as augmentation) and the valid accuracy is printed to compare settings.
 
 ### Evaluation
 
