@@ -21,6 +21,7 @@ from src.core.base import Prediction
 
 PROBLEMS = [("rps", "Rock paper scissors"), ("cards", "Playing cards")]
 METHODS = [("classic", "Classical"), ("yolo", "YOLO")]
+VARIANTS = [("global", "Global HOG"), ("detector", "HOG detector")]
 SOURCES = [("image", "Image file"), ("webcam", "Webcam")]
 
 
@@ -181,6 +182,15 @@ class MainWindow(QMainWindow):
         layout.addWidget(widget)
         layout.addSpacing(14)
 
+        self.variant_section = QWidget()
+        variant_layout = QVBoxLayout(self.variant_section)
+        variant_layout.setContentsMargins(0, 0, 0, 14)
+        variant_layout.setSpacing(8)
+        widget, self.variant_buttons = self.segmented(VARIANTS)
+        variant_layout.addWidget(make_label("Classical variant", "fieldLabel"))
+        variant_layout.addWidget(widget)
+        layout.addWidget(self.variant_section)
+
         widget, self.source_buttons = self.segmented(SOURCES)
         layout.addWidget(make_label("Source", "fieldLabel"))
         layout.addWidget(widget)
@@ -332,6 +342,9 @@ class MainWindow(QMainWindow):
             self.process_button.setText("Recognize")
             self.process_button.setProperty("running", False)
             refresh_style(self.process_button)
+
+    def show_variants(self, visible: bool):
+        self.variant_section.setVisible(visible)
 
     def set_thresholds(self, conf: float, iou: float):
         self.conf_slider.setValue(round(conf * 100))

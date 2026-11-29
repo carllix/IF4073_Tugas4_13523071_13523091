@@ -35,7 +35,8 @@ The GUI takes an input image, lets you pick the problem and the method, and show
 
 | Method | Pipeline |
 | --- | --- |
-| Classical | Grayscale, resize to 160×96, HOG over the whole image, SVM (RBF kernel) |
+| Classical, global HOG | Grayscale, resize to 160×96, HOG over the whole image, SVM (RBF kernel) |
+| Classical, HOG detector | Viola-Jones face detection, sliding-window HOG + linear SVM to propose hand windows, face-based size and position filter, RBF SVM to rescore them, label of the best window |
 | YOLO | Lorem ipsum dolor sit amet |
 
 **Playing cards**
@@ -101,7 +102,8 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 | --- | --- | --- |
 | YOLO rock-paper-scissors | Lorem ipsum | `models/lorem.pt` |
 | YOLO playing cards | Lorem ipsum | `models/lorem.pt` |
-| Classical rock-paper-scissors | HOG + SVM (scikit-learn) | `models/rps_classic.joblib` |
+| Classical rock-paper-scissors, global HOG | HOG + SVM (scikit-learn) | `models/rps_classic.joblib` |
+| Classical rock-paper-scissors, HOG detector | HOG + linear SVM, PCA + RBF SVM (scikit-learn) | `models/rps_detector.joblib` |
 | Classical playing cards | Lorem ipsum | `models/lorem` |
 
 All trained models are included, so the app runs without retraining.
@@ -153,7 +155,7 @@ The split is used as is. The train set is used to train models and build templat
    ```
 
 4. In the app:
-   1. Pick the **Problem** (rock-paper-scissors or playing cards) and the **Method** (classical or YOLO).
+   1. Pick the **Problem** (rock-paper-scissors or playing cards) and the **Method** (classical or YOLO). For classical rock-paper-scissors, also pick the **Classical variant** (global HOG or HOG detector).
    2. Pick the **Source**. Webcam is only available for YOLO.
    3. Click **Open image…** and select an image. For YOLO, the confidence and IoU thresholds can be changed in the sidebar.
    4. Click **Recognize**. The app shows the intermediate steps (classical) or the detection (YOLO), the predicted label, the confidence and the processing time.
@@ -171,22 +173,24 @@ uv run train_yolo.py --task rps --save             # copy best.pt to models/yolo
 Each run is saved to `runs/<task>_<model>/`. The train split updates the weights and the valid split is only used to pick the best checkpoint. Other options: `--epochs`, `--imgsz`, `--batch`, `--patience`, `--device`, `--name`.
 
 ```bash
-uv run train_classic.py --task rps          # HOG + SVM, saves models/rps_classic.joblib
-uv run train_classic.py --task rps --C 3    # another SVM regularization
+uv run train_classic.py --task rps                      # global HOG, saves models/rps_classic.joblib
+uv run train_classic.py --task rps --C 3                # another SVM regularization
+uv run train_classic.py --task rps --variant detector   # HOG detector, saves models/rps_detector.joblib (~12 min)
 ```
 
-The model is fitted on the train split only (with horizontal flips as augmentation) and the valid accuracy is printed to compare settings.
+The models are fitted on the train split only (horizontal flips and, for the detector, shifted hand boxes as augmentation, plus hard negative mining). The valid accuracy is printed to compare settings.
 
 ### Evaluation
 
 ```bash
 uv run evaluate.py --task rps --method classic                 # test split
+uv run evaluate.py --task rps --method classic --variant detector
 uv run evaluate.py --task rps --method yolo
 uv run evaluate.py --task rps --method yolo --split valid --weights runs/rps_yolo26n/weights/best.pt
 uv run evaluate.py --task rps --method yolo --split valid --conf 0.1 0.25 0.4 0.5 --iou 0.5 0.7
 ```
 
-`--task` is `rps` or `cards`, `--method` is `classic` or `yolo`. The script reports accuracy, macro F1 over all classes, the number of failed recognitions (counted as wrong) and the mean processing time per image. For YOLO it also reports mAP50 and mAP50-95. Results are saved to `results/<task>_<method>_<split>/` (`predictions.csv`, `confusion_matrix.png`, `metrics.json`).
+`--task` is `rps` or `cards`, `--method` is `classic` or `yolo`, and `--variant` (`global` or `detector`) picks the classical rock-paper-scissors variant. The script reports accuracy, macro F1 over all classes, the number of failed recognitions (counted as wrong) and the mean processing time per image. For YOLO it also reports mAP50 and mAP50-95. Results are saved to `results/<task>_<method>[_<variant>]_<split>/` (`predictions.csv`, `confusion_matrix.png`, `metrics.json`).
 
 Passing several `--conf` or `--iou` values tries every combination and saves the table to `sweep.csv`. The chosen YOLO thresholds are stored per task in `models/config.json`, which the app and the evaluation read by default.
 
