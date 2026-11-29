@@ -333,6 +333,10 @@ class MainWindow(QMainWindow):
             self.process_button.setProperty("running", False)
             refresh_style(self.process_button)
 
+    def set_thresholds(self, conf: float, iou: float):
+        self.conf_slider.setValue(round(conf * 100))
+        self.iou_slider.setValue(round(iou * 100))
+
     def set_file_name(self, name: str):
         metrics = self.file_label.fontMetrics()
         self.file_label.setText(metrics.elidedText(name, Qt.TextElideMode.ElideMiddle, 170))

@@ -67,6 +67,9 @@ class Controller:
         return self.recognizers[self.problem, self.method]
 
     def update_view(self):
+        yolo = self.recognizers[self.problem, "yolo"]
+        if hasattr(yolo, "conf"):
+            self.window.set_thresholds(yolo.conf, yolo.iou)
         self.window.set_mode(self.method, self.source)
         self.window.clear_result()
 

@@ -18,11 +18,13 @@ class YoloRecognizer(Recognizer):
         self.iou = iou
         self.imgsz = imgsz
         self.device = device
+        self.num_detections = 0
 
     def _predict(self, image: np.ndarray) -> Prediction:
         result = self.model.predict(
             image, conf=self.conf, iou=self.iou, imgsz=self.imgsz, device=self.device, verbose=False
         )[0]
+        self.num_detections = len(result.boxes)
         if len(result.boxes) == 0:
             return Prediction()
 
