@@ -1,0 +1,13 @@
+import numpy as np
+
+from src.core.base import Prediction, Recognizer
+
+
+class RPSClassic(Recognizer):
+    name = "Classical"
+
+    def __init__(self, classes: list[str]):
+        super().__init__(classes)
+
+    def _predict(self, image: np.ndarray) -> Prediction:
+        return Prediction()
