@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QFileDialog
 
 from src.core.base import Prediction, Recognizer
 from src.core.dataset import TASKS, load_classes, task_dir
+from src.gui.webcam import CameraWorker
 from src.gui.window import MainWindow
 from src.recognizers import METHODS, load_recognizer
 
@@ -49,6 +50,8 @@ class Controller:
             button.clicked.connect(lambda _, k=key: self.set_source(k))
         window.choose_button.clicked.connect(self.choose_image)
         window.process_button.clicked.connect(self.process)
+        window.conf_slider.valueChanged.connect(self.apply_thresholds)
+        window.iou_slider.valueChanged.connect(self.apply_thresholds)
         self.update_view()
 
     def load_recognizers(self) -> tuple[dict, list[str]]:
@@ -65,6 +68,12 @@ class Controller:
     @property
     def recognizer(self) -> Recognizer:
         return self.recognizers[self.problem, self.method]
+
+    def apply_thresholds(self):
+        yolo = self.recognizers[self.problem, "yolo"]
+        if hasattr(yolo, "conf"):
+            yolo.conf = self.window.conf_slider.value() / 100
+            yolo.iou = self.window.iou_slider.value() / 100
 
     def update_view(self):
         yolo = self.recognizers[self.problem, "yolo"]
@@ -119,9 +128,6 @@ class Controller:
 
         recognizer = self.recognizer
         recognizer.save_steps = True
-        if self.method == "yolo" and hasattr(recognizer, "conf"):
-            recognizer.conf = self.window.conf_slider.value() / 100
-            recognizer.iou = self.window.iou_slider.value() / 100
         try:
             pred = recognizer.predict(self.image)
         except Exception as e:
@@ -131,13 +137,27 @@ class Controller:
         self.window.show_prediction(pred, recognizer.name)
 
     def toggle_camera(self):
-        if self.camera is None:
-            self.window.set_status("Webcam isn't available yet.", ok=False)
+        if self.camera is not None:
+            self.stop_camera()
             return
+        recognizer = self.recognizer
+        self.camera = CameraWorker(recognizer)
+        self.camera.frame_ready.connect(self.window.show_camera_frame)
+        self.camera.failed.connect(self.camera_failed)
+        self.camera.start()
+        self.window.set_camera_running(True)
+        self.window.set_status(*self.ready_status)
+        self.window.stat_values["pipeline"].setText(recognizer.name)
+
+    def camera_failed(self, message: str):
         self.stop_camera()
+        self.window.set_status(message, ok=False)
 
     def stop_camera(self):
-        if self.camera is not None:
-            self.camera.stop()
-            self.camera = None
-            self.window.set_camera_running(False)
+        if self.camera is None:
+            return
+        self.camera.frame_ready.disconnect()
+        self.camera.failed.disconnect()
+        self.camera.stop()
+        self.camera = None
+        self.window.set_camera_running(False)

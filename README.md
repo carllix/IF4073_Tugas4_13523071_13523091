@@ -47,7 +47,7 @@ The GUI takes an input image, lets you pick the problem and the method, and show
 
 **Real-time (bonus)**
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+With YOLO selected, the Webcam source runs detection on every camera frame and shows the boxes, the label, the confidence and the frame rate. The thresholds can be changed while the camera is running.
 
 ---
 

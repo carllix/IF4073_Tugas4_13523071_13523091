@@ -14,6 +14,7 @@ def main():
     app.setStyleSheet(STYLE.read_text())
     window = MainWindow()
     controller = Controller(window)
+    app.aboutToQuit.connect(controller.stop_camera)
     window.show()
     sys.exit(app.exec())
 
