@@ -14,7 +14,7 @@ SPLITS = ("train", "valid", "test")
 class Sample:
     image_path: Path
     label: str
-    box: tuple[float, float, float, float]  # cx, cy, w, h (normalized)
+    box: tuple[float, float, float, float] | None = None  # cx, cy, w, h (normalized)
 
     def load_image(self) -> np.ndarray:
         return cv2.imread(str(self.image_path))
@@ -41,6 +41,19 @@ def data_yaml(task: str) -> Path:
 def load_classes(task: str) -> list[str]:
     with open(data_yaml(task)) as f:
         return yaml.safe_load(f)["names"]
+
+
+def load_folder(task: str, folder: Path) -> list[Sample]:
+    classes = load_classes(task)
+    samples = []
+    for image_path in sorted(Path(folder).iterdir()):
+        if image_path.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+            continue
+        label = image_path.stem.split("_")[0]
+        if label not in classes:
+            raise ValueError(f"{image_path.name}: '{label}' is not a {task} class")
+        samples.append(Sample(image_path, label))
+    return samples
 
 
 def load_split(task: str, split: str) -> list[Sample]:
