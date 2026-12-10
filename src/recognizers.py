@@ -6,7 +6,6 @@ from src.core.base import Recognizer
 from src.core.dataset import load_classes
 from src.rps.classic import RPSClassic
 from src.rps.detector import RPSDetector
-from src.yolo import YoloRecognizer
 
 MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
 METHODS = ("classic", "yolo")
@@ -22,6 +21,8 @@ def yolo_config(task: str) -> dict:
 
 def load_recognizer(task: str, method: str, variant: str | None = None, **kwargs) -> Recognizer:
     if method == "yolo":
+        from src.yolo import YoloRecognizer  # ultralytics is slow to import
+
         weights = kwargs.pop("weights", None) or MODELS_DIR / f"yolo_{task}.pt"
         return YoloRecognizer(weights, **{**yolo_config(task), **kwargs})
 

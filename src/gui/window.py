@@ -330,7 +330,7 @@ class MainWindow(QMainWindow):
         self.result_panel = Panel("Result", centered=False)
         self.result_pages = QStackedWidget()
         self.steps_view = StepsView()
-        self.camera_view = ImageView("Camera off. Press Apply to start the webcam.", min_height=300)
+        self.camera_view = ImageView("Camera off. Press Start Camera to begin.", min_height=300)
         self.camera_view.setObjectName("cameraView")
         self.result_pages.addWidget(self.steps_view)
         self.result_pages.addWidget(self.camera_view)

@@ -1,19 +1,20 @@
 from pathlib import Path
 
 import cv2
-import numpy as np
 from PySide6.QtWidgets import QFileDialog
 
 from src.cards.classic import MASK_PARAMS
 from src.core.base import Prediction, Recognizer
 from src.core.dataset import task_dir
+from src.gui.loader import ModelLoader
 from src.gui.webcam import CameraWorker
 from src.gui.window import MODES, MainWindow, Mode, Param
-from src.recognizers import load_recognizer, yolo_config
+from src.recognizers import yolo_config
 
 YOLO_PARAMS = [
     Param("conf", "Confidence", 0.01, 1.0, 0.05, 2),
     Param("iou", "IoU (NMS)", 0.05, 1.0, 0.05, 2),
+    Param("imgsz", "Image size", 320, 1920, 32),
 ]
 CAMERA_PARAMS = [*YOLO_PARAMS, Param("camera", "Camera index", 0, 9, 1)]
 CARDS_PARAMS = [
@@ -49,8 +50,11 @@ def mode_params(mode: Mode) -> list[Param]:
 
 def preset(mode: Mode) -> dict[str, float]:
     if mode.method == "yolo":
-        values = {"conf": 0.25, "iou": 0.7, **yolo_config(mode.problem)}
-        return {**values, "camera": 0} if mode.source == "webcam" else values
+        values = {"conf": 0.25, "iou": 0.7, "imgsz": 640, **yolo_config(mode.problem)}
+        if mode.source == "webcam":
+            # cards fill less of a webcam frame than of a dataset image
+            values.update(camera=0, imgsz=1280 if mode.problem == "cards" else 640)
+        return values
     if mode.problem == "cards":
         return dict(MASK_PARAMS)
     return {}
@@ -68,7 +72,7 @@ class Controller:
         self.camera = None
         self.recognizers: dict[tuple, Recognizer] = {}
         self.missing: dict[tuple, str] = {}
-        self.load_recognizers()
+        self.loader = None
 
         for key, button in window.mode_buttons.items():
             button.clicked.connect(lambda _, k=key: self.set_mode(self.modes[k]))
@@ -77,22 +81,30 @@ class Controller:
         window.reset_button.clicked.connect(self.reset)
         window.save_button.clicked.connect(self.save)
         window.preset_button.clicked.connect(self.load_preset)
+        self.load_recognizers()
         self.set_mode(self.mode)
 
     def load_recognizers(self):
-        for mode in MODES:
-            key = (mode.problem, mode.method, mode.variant)
-            if key in self.recognizers or key in self.missing:
-                continue
-            try:
-                recognizer = load_recognizer(*key)
-            except FileNotFoundError as e:
-                self.missing[key] = Path(str(e).split(": ", 1)[-1]).name
-                continue
-            # warm-up, keeps lazy init out of the processing time
-            recognizer.save_steps = False
-            recognizer.predict(np.zeros((480, 640, 3), np.uint8))
-            self.recognizers[key] = recognizer
+        keys = list(dict.fromkeys((m.problem, m.method, m.variant) for m in MODES))
+        self.loader = ModelLoader(keys)
+        self.loader.progress.connect(lambda text: self.window.set_status(text))
+        self.loader.loaded.connect(self.model_loaded)
+        self.loader.missing.connect(self.missing.__setitem__)
+        self.loader.finished.connect(self.models_ready)
+        self.loader.start()
+
+    @property
+    def loading(self) -> bool:
+        return self.loader is not None and self.loader.isRunning()
+
+    def model_loaded(self, key: tuple, recognizer: Recognizer):
+        self.recognizers[key] = recognizer
+        if key == self.key:
+            self.apply_params()
+
+    def models_ready(self):
+        self.loader = None
+        self.ready_status()
 
     @property
     def key(self) -> tuple:
@@ -103,6 +115,8 @@ class Controller:
         return self.recognizers.get(self.key)
 
     def ready_status(self):
+        if self.loading:
+            return
         if self.key in self.missing:
             self.window.set_status(f"Model file missing: models/{self.missing[self.key]}", ok=False)
         else:
@@ -112,23 +126,15 @@ class Controller:
         self.stop_camera()
         problem_changed = mode.problem != self.mode.problem
         self.mode = mode
-        recognizer = self.recognizer
         self.window.set_mode(mode, PIPELINES[mode.key], mode_params(mode))
-        self.window.set_param_values(preset(mode) | self.current_params(recognizer))
+        self.window.set_param_values(preset(mode))
+        self.apply_params()
         for box in self.window.param_inputs.values():
             box.valueChanged.connect(self.apply_params)
         self.last_pred = None
         if problem_changed:
             self.clear_image()
         self.ready_status()
-
-    def current_params(self, recognizer: Recognizer | None) -> dict[str, float]:
-        if recognizer is None:
-            return {}
-        values = dict(getattr(recognizer, "mask_params", {}))
-        if hasattr(recognizer, "conf"):
-            values.update(conf=recognizer.conf, iou=recognizer.iou)
-        return values
 
     def apply_params(self):
         recognizer = self.recognizer
@@ -139,6 +145,8 @@ class Controller:
                 recognizer.mask_params[key] = int(value) if isinstance(MASK_PARAMS[key], int) else value
             elif key in ("conf", "iou"):
                 setattr(recognizer, key, value)
+            elif key == "imgsz":
+                recognizer.imgsz = int(value)
 
     def load_preset(self):
         self.window.set_param_values(preset(self.mode))
@@ -170,7 +178,10 @@ class Controller:
 
     def apply(self):
         if self.recognizer is None:
-            self.ready_status()
+            if self.loading:
+                self.window.set_status("Models are still loading, try again in a moment.", ok=False)
+            else:
+                self.ready_status()
             return
         if self.mode.source == "webcam":
             self.toggle_camera()
@@ -207,7 +218,8 @@ class Controller:
         else:
             images = {}
         if not images:
-            self.window.set_status("Nothing to save yet. Press Apply first.", ok=False)
+            hint = "Start the camera first." if self.mode.source == "webcam" else "Press Apply first."
+            self.window.set_status(f"Nothing to save yet. {hint}", ok=False)
             return
 
         folder = QFileDialog.getExistingDirectory(self.window, "Save result to folder", str(Path.home()))
@@ -246,6 +258,11 @@ class Controller:
     def camera_failed(self, message: str):
         self.stop_camera()
         self.window.set_status(message, ok=False)
+
+    def shutdown(self):
+        self.stop_camera()
+        if self.loader is not None:
+            self.loader.wait()
 
     def stop_camera(self):
         if self.camera is None:
