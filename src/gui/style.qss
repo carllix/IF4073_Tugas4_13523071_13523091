@@ -59,7 +59,7 @@ QToolTip {
 }
 
 QPushButton {
-    border: 1px solid #C2185B;
+    border: 1px solid #9E8A92;
     border-radius: 4px;
     background: #F8E1E7;
     font-size: 14px;
@@ -70,6 +70,7 @@ QPushButton {
 
 QPushButton:hover {
     background: #F3CCD8;
+    border-color: #C2185B;
 }
 
 QPushButton:pressed {
@@ -144,7 +145,7 @@ QSpinBox, QDoubleSpinBox {
     background: #FFFFFF;
     border: 1px solid #CDB4BD;
     border-radius: 3px;
-    padding: 2px 6px;
+    padding: 2px 22px 2px 6px;
     font-size: 14px;
     font-weight: 600;
     min-width: 72px;
@@ -153,6 +154,42 @@ QSpinBox, QDoubleSpinBox {
 
 QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: #C2185B;
+}
+
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 18px;
+    border-left: 1px solid #CDB4BD;
+    background: #FBF0F3;
+}
+
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-position: top right;
+    border-bottom: 1px solid #CDB4BD;
+    border-top-right-radius: 3px;
+}
+
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-position: bottom right;
+    border-bottom-right-radius: 3px;
+}
+
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background: #F3CCD8;
+}
+
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url(icons:arrow-up.png);
+    width: 9px;
+    height: 8px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url(icons:arrow-down.png);
+    width: 9px;
+    height: 8px;
 }
 
 QCheckBox {

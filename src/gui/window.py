@@ -131,7 +131,7 @@ class ImageView(QLabel):
 
 
 class Panel(QFrame):
-    def __init__(self, title: str, icons: bool = True, centered: bool = True):
+    def __init__(self, title: str, icons: bool = True, centered: bool = True, left_icon: bool = True):
         super().__init__()
         self.setObjectName("panel")
         layout = QVBoxLayout(self)
@@ -148,7 +148,7 @@ class Panel(QFrame):
         font.setCapitalization(QFont.Capitalization.SmallCaps)
         font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
         self.title.setFont(font)
-        if icons:
+        if icons and left_icon:
             row.addWidget(icon_label("diamond.png", 16))
         if centered:
             row.addStretch()
@@ -327,7 +327,7 @@ class MainWindow(QMainWindow):
         self.before_panel.content.addWidget(self.input_view, 1)
         layout.addWidget(self.before_panel, 2)
 
-        self.result_panel = Panel("Result", centered=False)
+        self.result_panel = Panel("Result", centered=False, left_icon=False)
         self.result_pages = QStackedWidget()
         self.steps_view = StepsView()
         self.camera_view = ImageView("Camera off. Press Start Camera to begin.", min_height=300)
@@ -445,13 +445,14 @@ class MainWindow(QMainWindow):
         self.stat_values["label"].setProperty("miss", False)
         refresh_style(self.stat_values["label"])
 
-    def set_apply_text(self, text: str, running: bool = False):
+    def set_apply_text(self, text: str, running: bool = False, icon: str = "play.png"):
         self.apply_button.setText(f" {text}")
+        self.apply_button.setIcon(QIcon(f"icons:{icon}"))
         self.apply_button.setProperty("running", running)
         refresh_style(self.apply_button)
 
     def set_camera_running(self, running: bool):
-        self.set_apply_text("Stop Camera" if running else "Start Camera", running)
+        self.set_apply_text("Stop Camera" if running else "Start Camera", running, "webcam.png")
         if not running:
             self.camera_view.set_image(None)
 
