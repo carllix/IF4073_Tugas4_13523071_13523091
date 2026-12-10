@@ -158,7 +158,7 @@ The split is used as is. The train set is used to train models and build templat
    1. Pick a method in the **Methods** panel: rock-paper-scissors (classical global HOG, classical HOG detector, YOLO), playing cards (classical, YOLO) or real-time webcam (YOLO for either problem).
    2. Adjust the parameters in the middle panel if needed: confidence and IoU thresholds for YOLO, card mask settings for classical cards, camera index for the webcam. **Load Preset** restores the values chosen on the validation split.
    3. Click **Upload from Files** and select an image. It appears under **Before**.
-   4. Click **Apply**. **Result** shows the intermediate steps (classical) or the detection (YOLO), the label, the confidence and the processing time. In webcam mode Apply starts and stops the camera.
+   4. Click **Apply**. **Result** shows the intermediate steps (classical) or the detection (YOLO), the label, the confidence and the processing time. In webcam mode the button becomes **Start Camera** / **Stop Camera**.
    5. **Save** writes the input, every intermediate step (or the current webcam frame) and a short result file to a folder. **Reset** clears the image and the result and restores the preset.
 
 ### Training
