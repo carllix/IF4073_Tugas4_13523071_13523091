@@ -1,128 +1,156 @@
-import random
 from pathlib import Path
 
 import cv2
 import numpy as np
 from PySide6.QtWidgets import QFileDialog
 
+from src.cards.classic import MASK_PARAMS
 from src.core.base import Prediction, Recognizer
-from src.core.dataset import TASKS, load_classes, task_dir
+from src.core.dataset import task_dir
 from src.gui.webcam import CameraWorker
-from src.gui.window import MainWindow
-from src.recognizers import METHODS, VARIANTS, load_recognizer
+from src.gui.window import MODES, MainWindow, Mode, Param
+from src.recognizers import load_recognizer, yolo_config
 
-TASK_NAMES = {"rps": "rock paper scissors", "cards": "cards"}
-METHOD_NAMES = {"classic": "classical", "yolo": "YOLO"}
-VARIANT_NAMES = {"global": "global HOG", "detector": "HOG detector"}
+YOLO_PARAMS = [
+    Param("conf", "Confidence", 0.01, 1.0, 0.05, 2),
+    Param("iou", "IoU (NMS)", 0.05, 1.0, 0.05, 2),
+]
+CAMERA_PARAMS = [*YOLO_PARAMS, Param("camera", "Camera index", 0, 9, 1)]
+CARDS_PARAMS = [
+    Param("sat_max", "Max saturation", 0, 255, 1),
+    Param("val_min", "Min brightness", 0, 255, 5),
+    Param("std_max", "Max local std", 0.5, 30.0, 0.5, 1),
+    Param("close", "Closing kernel", 1, 31, 2),
+    Param("open_", "Opening kernel", 1, 61, 2),
+]
+
+PIPELINES = {
+    "rps_global": "Grayscale, resize to 160×96, HOG over the whole image, RBF SVM.",
+    "rps_detector": "Viola-Jones face, sliding-window HOG + linear SVM for hand windows, "
+    "face-based filter, RBF SVM rescoring.",
+    "rps_yolo": "YOLO11n fine-tuned on the train split. Highest-confidence box is the prediction.",
+    "cards_classic": "White + flat HSV mask, morphology, largest card contour, perspective warp, HOG + ink colour "
+    "of both index corners and a coarse HOG of the card, PCA, RBF SVM.",
+    "cards_yolo": "YOLO11n fine-tuned on the train split. Highest-confidence box is the prediction.",
+    "live_rps": "YOLO on every webcam frame. Thresholds apply immediately, the camera index on the next start.",
+    "live_cards": "YOLO on every webcam frame. Thresholds apply immediately, the camera index on the next start.",
+}
 
 
-class DummyRecognizer(Recognizer):
-    name = "Placeholder (no model file)"
+def mode_params(mode: Mode) -> list[Param]:
+    if mode.source == "webcam":
+        return CAMERA_PARAMS
+    if mode.method == "yolo":
+        return YOLO_PARAMS
+    if mode.problem == "cards":
+        return CARDS_PARAMS
+    return []
 
-    def _predict(self, image: np.ndarray) -> Prediction:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        steps = {}
-        if self.save_steps:
-            steps = {"Grayscale": gray, "Canny edges": cv2.Canny(gray, 100, 200)}
-        return Prediction(label=random.choice(self.classes), confidence=random.random(), steps=steps)
+
+def preset(mode: Mode) -> dict[str, float]:
+    if mode.method == "yolo":
+        values = {"conf": 0.25, "iou": 0.7, **yolo_config(mode.problem)}
+        return {**values, "camera": 0} if mode.source == "webcam" else values
+    if mode.problem == "cards":
+        return dict(MASK_PARAMS)
+    return {}
 
 
 class Controller:
     def __init__(self, window: MainWindow):
         self.window = window
-        self.problem = "rps"
-        self.method = "classic"
-        self.variant = VARIANTS["rps"][0]
-        self.source = "image"
+        self.modes = {m.key: m for m in MODES}
+        self.mode = MODES[0]
         self.image = None
+        self.image_name = None
+        self.last_pred: Prediction | None = None
+        self.last_frame = None
         self.camera = None
-        self.recognizers, missing = self.load_recognizers()
+        self.recognizers: dict[tuple, Recognizer] = {}
+        self.missing: dict[tuple, str] = {}
+        self.load_recognizers()
 
-        if missing:
-            self.ready_status = (f"Missing model: {', '.join(missing)}", False)
-        else:
-            self.ready_status = ("Models ready", True)
-        window.set_status(*self.ready_status)
+        for key, button in window.mode_buttons.items():
+            button.clicked.connect(lambda _, k=key: self.set_mode(self.modes[k]))
+        window.upload_button.clicked.connect(self.choose_image)
+        window.apply_button.clicked.connect(self.apply)
+        window.reset_button.clicked.connect(self.reset)
+        window.save_button.clicked.connect(self.save)
+        window.preset_button.clicked.connect(self.load_preset)
+        self.set_mode(self.mode)
 
-        for key, button in window.problem_buttons.items():
-            button.clicked.connect(lambda _, k=key: self.set_problem(k))
-        for key, button in window.method_buttons.items():
-            button.clicked.connect(lambda _, k=key: self.set_method(k))
-        for key, button in window.variant_buttons.items():
-            button.clicked.connect(lambda _, k=key: self.set_variant(k))
-        for key, button in window.source_buttons.items():
-            button.clicked.connect(lambda _, k=key: self.set_source(k))
-        window.choose_button.clicked.connect(self.choose_image)
-        window.process_button.clicked.connect(self.process)
-        window.conf_slider.valueChanged.connect(self.apply_thresholds)
-        window.iou_slider.valueChanged.connect(self.apply_thresholds)
-        self.update_view()
-
-    def load_recognizers(self) -> tuple[dict, list[str]]:
-        recognizers, missing = {}, []
-        for task in TASKS:
-            for method in METHODS:
-                variants = VARIANTS.get(task, [None]) if method == "classic" else [None]
-                for variant in variants:
-                    try:
-                        recognizers[task, method, variant] = load_recognizer(task, method, variant)
-                    except FileNotFoundError:
-                        recognizers[task, method, variant] = DummyRecognizer(load_classes(task))
-                        name = VARIANT_NAMES.get(variant, METHOD_NAMES[method])
-                        missing.append(f"{name} for {TASK_NAMES[task]}")
-        return recognizers, missing
-
-    def has_variants(self, method: str) -> bool:
-        return method == "classic" and self.problem in VARIANTS
-
-    def get_recognizer(self, method: str) -> Recognizer:
-        variant = self.variant if self.has_variants(method) else None
-        return self.recognizers[self.problem, method, variant]
+    def load_recognizers(self):
+        for mode in MODES:
+            key = (mode.problem, mode.method, mode.variant)
+            if key in self.recognizers or key in self.missing:
+                continue
+            try:
+                recognizer = load_recognizer(*key)
+            except FileNotFoundError as e:
+                self.missing[key] = Path(str(e).split(": ", 1)[-1]).name
+                continue
+            # warm-up, keeps lazy init out of the processing time
+            recognizer.save_steps = False
+            recognizer.predict(np.zeros((480, 640, 3), np.uint8))
+            self.recognizers[key] = recognizer
 
     @property
-    def recognizer(self) -> Recognizer:
-        return self.get_recognizer(self.method)
+    def key(self) -> tuple:
+        return self.mode.problem, self.mode.method, self.mode.variant
 
-    def apply_thresholds(self):
-        yolo = self.get_recognizer("yolo")
-        if hasattr(yolo, "conf"):
-            yolo.conf = self.window.conf_slider.value() / 100
-            yolo.iou = self.window.iou_slider.value() / 100
+    @property
+    def recognizer(self) -> Recognizer | None:
+        return self.recognizers.get(self.key)
 
-    def update_view(self):
-        yolo = self.get_recognizer("yolo")
-        if hasattr(yolo, "conf"):
-            self.window.set_thresholds(yolo.conf, yolo.iou)
-        self.window.show_variants(self.has_variants(self.method))
-        self.window.set_mode(self.method, self.source)
-        self.window.clear_result()
+    def ready_status(self):
+        if self.key in self.missing:
+            self.window.set_status(f"Model file missing: models/{self.missing[self.key]}", ok=False)
+        else:
+            self.window.set_status(f"{self.mode.title} ready")
 
-    def set_problem(self, problem: str):
+    def set_mode(self, mode: Mode):
         self.stop_camera()
-        self.problem = problem
+        problem_changed = mode.problem != self.mode.problem
+        self.mode = mode
+        recognizer = self.recognizer
+        self.window.set_mode(mode, PIPELINES[mode.key], mode_params(mode))
+        self.window.set_param_values(preset(mode) | self.current_params(recognizer))
+        for box in self.window.param_inputs.values():
+            box.valueChanged.connect(self.apply_params)
+        self.last_pred = None
+        if problem_changed:
+            self.clear_image()
+        self.ready_status()
+
+    def current_params(self, recognizer: Recognizer | None) -> dict[str, float]:
+        if recognizer is None:
+            return {}
+        values = dict(getattr(recognizer, "mask_params", {}))
+        if hasattr(recognizer, "conf"):
+            values.update(conf=recognizer.conf, iou=recognizer.iou)
+        return values
+
+    def apply_params(self):
+        recognizer = self.recognizer
+        if recognizer is None:
+            return
+        for key, value in self.window.param_values().items():
+            if key in getattr(recognizer, "mask_params", {}):
+                recognizer.mask_params[key] = int(value) if isinstance(MASK_PARAMS[key], int) else value
+            elif key in ("conf", "iou"):
+                setattr(recognizer, key, value)
+
+    def load_preset(self):
+        self.window.set_param_values(preset(self.mode))
+        self.apply_params()
+
+    def clear_image(self):
         self.image = None
+        self.image_name = None
         self.window.show_input(None)
-        self.update_view()
-
-    def set_method(self, method: str):
-        self.stop_camera()
-        self.method = method
-        if method == "classic" and self.source == "webcam":
-            self.source = "image"
-            self.window.source_buttons["image"].setChecked(True)
-        self.update_view()
-
-    def set_variant(self, variant: str):
-        self.variant = variant
-        self.update_view()
-
-    def set_source(self, source: str):
-        self.stop_camera()
-        self.source = source
-        self.update_view()
 
     def choose_image(self):
-        start = task_dir(self.problem) / "test" / "images"
+        start = task_dir(self.mode.problem) / "test" / "images"
         path, _ = QFileDialog.getOpenFileName(
             self.window, "Open image", str(start if start.exists() else Path.home()), "Images (*.jpg *.jpeg *.png *.bmp)"
         )
@@ -133,40 +161,87 @@ class Controller:
             self.window.set_status("Couldn't read that file. Pick a JPG or PNG image.", ok=False)
             return
         self.image = image
+        self.image_name = Path(path).stem
+        self.last_pred = None
         self.window.set_file_name(Path(path).name)
         self.window.show_input(image)
         self.window.clear_result()
+        self.ready_status()
 
-    def process(self):
-        if self.source == "webcam":
+    def apply(self):
+        if self.recognizer is None:
+            self.ready_status()
+            return
+        if self.mode.source == "webcam":
             self.toggle_camera()
             return
         if self.image is None:
-            self.window.set_status("Open an image first.", ok=False)
+            self.window.set_status("Upload an image first.", ok=False)
             return
 
         recognizer = self.recognizer
+        self.apply_params()
         recognizer.save_steps = True
         try:
             pred = recognizer.predict(self.image)
         except Exception as e:
             self.window.set_status(f"Recognition failed: {e}", ok=False)
             return
-        self.window.set_status(*self.ready_status)
+        self.last_pred = pred
         self.window.show_prediction(pred, recognizer.name)
+        self.ready_status()
+
+    def reset(self):
+        self.stop_camera()
+        self.clear_image()
+        self.last_pred = None
+        self.window.clear_result()
+        self.load_preset()
+        self.ready_status()
+
+    def save(self):
+        if self.mode.source == "webcam":
+            images = {"live": self.last_frame} if self.last_frame is not None else {}
+        elif self.last_pred is not None:
+            images = {"input": self.image, **self.last_pred.steps}
+        else:
+            images = {}
+        if not images:
+            self.window.set_status("Nothing to save yet. Press Apply first.", ok=False)
+            return
+
+        folder = QFileDialog.getExistingDirectory(self.window, "Save result to folder", str(Path.home()))
+        if not folder:
+            return
+        stem = f"{self.image_name or 'webcam'}_{self.mode.key}"
+        for i, (name, image) in enumerate(images.items()):
+            step = name.lower().replace(" ", "_").replace("/", "-").replace("+", "")
+            cv2.imwrite(str(Path(folder) / f"{stem}_{i}_{step}.png"), image)
+        if self.last_pred is not None:
+            pred = self.last_pred
+            conf = "-" if pred.confidence is None else f"{pred.confidence:.4f}"
+            summary = f"mode: {self.mode.title}\nlabel: {pred.label}\nconfidence: {conf}\ntime_ms: {pred.time_ms:.2f}\n"
+            (Path(folder) / f"{stem}_result.txt").write_text(summary)
+        self.window.set_status(f"Saved {len(images)} image(s) to {folder}")
 
     def toggle_camera(self):
         if self.camera is not None:
             self.stop_camera()
             return
-        recognizer = self.recognizer
-        self.camera = CameraWorker(recognizer)
-        self.camera.frame_ready.connect(self.window.show_camera_frame)
+        self.apply_params()
+        camera = int(self.window.param_values().get("camera", 0))
+        self.camera = CameraWorker(self.recognizer, camera)
+        self.camera.frame_ready.connect(self.show_frame)
         self.camera.failed.connect(self.camera_failed)
         self.camera.start()
         self.window.set_camera_running(True)
-        self.window.set_status(*self.ready_status)
-        self.window.stat_values["pipeline"].setText(recognizer.name)
+        self.window.stat_values["pipeline"].setText(self.recognizer.name)
+        self.window.set_status(f"Camera {camera} live")
+
+    def show_frame(self, frame, pred: Prediction, fps: float):
+        self.last_frame = frame
+        self.last_pred = pred
+        self.window.show_camera_frame(frame, pred, fps)
 
     def camera_failed(self, message: str):
         self.stop_camera()
