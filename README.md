@@ -22,7 +22,7 @@ ParaLens recognizes two kinds of objects in one Python GUI:
 
 Each problem is solved with two approaches so they can be compared on the same test set:
 
-- **Classical**: lorem ipsum dolor sit amet, consectetur adipiscing elit.
+- **Classical**: hand-crafted image processing and features (HOG, contours, perspective correction, colour) with classical classifiers (SVM). No deep learning.
 - **Deep learning**: a general-purpose pretrained YOLO model fine-tuned on the train split of each dataset.
 
 The GUI takes an input image, lets you pick the problem and the method, and shows the intermediate results, the predicted label and the processing time.
@@ -37,14 +37,14 @@ The GUI takes an input image, lets you pick the problem and the method, and show
 | --- | --- |
 | Classical, global HOG | Grayscale, resize to 160×96, HOG over the whole image, SVM (RBF kernel) |
 | Classical, HOG detector | Viola-Jones face detection, sliding-window HOG + linear SVM to propose hand windows, face-based size and position filter, RBF SVM to rescore them, label of the best window |
-| YOLO | Lorem ipsum dolor sit amet |
+| YOLO | YOLO11n (COCO pretrained) fine-tuned on the train split, highest-confidence box is the prediction |
 
 **Playing cards**
 
 | Method | Pipeline |
 | --- | --- |
-| Classical | Lorem ipsum dolor sit amet |
-| YOLO | Lorem ipsum dolor sit amet |
+| Classical | HSV mask of the white, flat card face, morphology, largest card-shaped contour, perspective warp to 200×300, HOG + ink colour of both rank/suit corners and a coarse HOG of the whole card, PCA + RBF SVM, the two corners vote |
+| YOLO | YOLO11n (COCO pretrained) fine-tuned on the train split without horizontal flips, one box for the whole card with one of 52 labels |
 
 **Real-time (bonus)**
 
@@ -62,7 +62,7 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 ├── evaluate.py          # evaluation on a dataset split
 ├── pyproject.toml       # dependencies
 ├── uv.lock              # locked versions
-├── assets/              # GUI icons and images
+├── assets/              # GUI artwork, icons/ holds the resized copies the app loads
 ├── src/
 │   ├── core/            # base class, dataset loader, metrics
 │   ├── rps/             # classical rock-paper-scissors recognizer
@@ -100,11 +100,11 @@ With YOLO selected, the Webcam source runs detection on every camera frame and s
 
 | Model | Base | File |
 | --- | --- | --- |
-| YOLO rock-paper-scissors | Lorem ipsum | `models/lorem.pt` |
-| YOLO playing cards | Lorem ipsum | `models/lorem.pt` |
+| YOLO rock-paper-scissors | YOLO11n, COCO pretrained | `models/yolo_rps.pt` |
+| YOLO playing cards | YOLO11n, COCO pretrained | `models/yolo_cards.pt` |
 | Classical rock-paper-scissors, global HOG | HOG + SVM (scikit-learn) | `models/rps_classic.joblib` |
 | Classical rock-paper-scissors, HOG detector | HOG + linear SVM, PCA + RBF SVM (scikit-learn) | `models/rps_detector.joblib` |
-| Classical playing cards | Lorem ipsum | `models/lorem` |
+| Classical playing cards | HOG + PCA + RBF SVM (scikit-learn) | `models/cards_classic.joblib` |
 
 All trained models are included, so the app runs without retraining.
 
@@ -155,10 +155,11 @@ The split is used as is. The train set is used to train models and build templat
    ```
 
 4. In the app:
-   1. Pick the **Problem** (rock-paper-scissors or playing cards) and the **Method** (classical or YOLO). For classical rock-paper-scissors, also pick the **Classical variant** (global HOG or HOG detector).
-   2. Pick the **Source**. Webcam is only available for YOLO.
-   3. Click **Open image…** and select an image. For YOLO, the confidence and IoU thresholds can be changed in the sidebar.
-   4. Click **Recognize**. The app shows the intermediate steps (classical) or the detection (YOLO), the predicted label, the confidence and the processing time.
+   1. Pick a method in the **Methods** panel: rock-paper-scissors (classical global HOG, classical HOG detector, YOLO), playing cards (classical, YOLO) or real-time webcam (YOLO for either problem).
+   2. Adjust the parameters in the middle panel if needed: confidence and IoU thresholds for YOLO, card mask settings for classical cards, camera index for the webcam. **Load Preset** restores the values chosen on the validation split.
+   3. Click **Upload from Files** and select an image. It appears under **Before**.
+   4. Click **Apply**. **Result** shows the intermediate steps (classical) or the detection (YOLO), the label, the confidence and the processing time. In webcam mode Apply starts and stops the camera.
+   5. **Save** writes the input, every intermediate step (or the current webcam frame) and a short result file to a folder. **Reset** clears the image and the result and restores the preset.
 
 ### Training
 
@@ -176,9 +177,13 @@ Each run is saved to `runs/<task>_<model>/`. The train split updates the weights
 uv run train_classic.py --task rps                      # global HOG, saves models/rps_classic.joblib
 uv run train_classic.py --task rps --C 3                # another SVM regularization
 uv run train_classic.py --task rps --variant detector   # HOG detector, saves models/rps_detector.joblib (~12 min)
+uv run train_classic.py --task cards                    # cards, saves models/cards_classic.joblib (~5 min)
+uv run train_classic.py --task cards --C 10 --pca 200   # another SVM regularization / PCA size
 ```
 
-The models are fitted on the train split only (horizontal flips and, for the detector, shifted hand boxes as augmentation, plus hard negative mining). The valid accuracy is printed to compare settings.
+The models are fitted on the train split only (horizontal flips and, for the detector, shifted hand boxes as augmentation, plus hard negative mining; for cards, both index corners of every card). The scaler and PCA are fitted on train too. The valid accuracy is printed to compare settings.
+
+For cards, `train_yolo.py` turns off horizontal flips, since a mirrored card shows mirrored rank and suit glyphs that never appear on a real card.
 
 ### Evaluation
 
@@ -188,6 +193,8 @@ uv run evaluate.py --task rps --method classic --variant detector
 uv run evaluate.py --task rps --method yolo
 uv run evaluate.py --task rps --method yolo --split valid --weights runs/rps_yolo26n/weights/best.pt
 uv run evaluate.py --task rps --method yolo --split valid --conf 0.1 0.25 0.4 0.5 --iou 0.5 0.7
+uv run evaluate.py --task cards --method classic
+uv run evaluate.py --task cards --method yolo
 ```
 
 `--task` is `rps` or `cards`, `--method` is `classic` or `yolo`, and `--variant` (`global` or `detector`) picks the classical rock-paper-scissors variant. The script reports accuracy, macro F1 over all classes, the number of failed recognitions (counted as wrong) and the mean processing time per image. For YOLO it also reports mAP50 and mAP50-95. Results are saved to `results/<task>_<method>[_<variant>]_<split>/` (`predictions.csv`, `confusion_matrix.png`, `metrics.json`).
