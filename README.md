@@ -8,7 +8,7 @@
         <img src="https://img.shields.io/badge/Ultralytics-YOLO-111F68" alt="Ultralytics YOLO"/>
         <img src="https://img.shields.io/badge/PySide6-GUI-41CD52" alt="PySide6"/>
     </p>
-    <img src="docs/gui.png" width="1000" alt="ParaLens app"/>
+    <img src="assets/gui.png" width="1000" alt="ParaLens app"/>
 </div>
 
 ---
