@@ -11,6 +11,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, LinearSVC
 
+from src.cards import classic as cards
+from src.cards.preprocess import CARD_SIZE, locate, warp_card
 from src.core.dataset import load_classes, load_split
 from src.core.metrics import compute_metrics
 from src.rps import detector
@@ -155,18 +157,53 @@ def train_rps_detector(C: float, jobs: int):
     print(f"valid accuracy {m['accuracy']:.3f}, macro F1 {m['macro_f1']:.3f}, hand IoU>=0.5 {np.mean(hits):.2f}")
 
 
+def card_sample(sample) -> tuple[np.ndarray, bool]:
+    image = sample.load_image()
+    _, corners = locate(image, **cards.MASK_PARAMS)
+    if corners is None:
+        return cv2.resize(image, CARD_SIZE, interpolation=cv2.INTER_AREA), False
+    return warp_card(image, corners), True
+
+
+def train_cards(C: float, pca: int, jobs: int):
+    start = time.time()
+    run = Parallel(n_jobs=jobs)
+    train = run(delayed(card_sample)(s) for s in load_split("cards", "train"))
+    print(f"train cards localized {np.mean([found for _, found in train]):.3f}, {time.time() - start:.0f}s")
+
+    # both corners are samples
+    X = np.vstack(run(delayed(cards.card_features)(card) for card, _ in train))
+    y = np.repeat([s.label for s in load_split("cards", "train")], 2)
+    model = make_pipeline(StandardScaler(), PCA(pca, random_state=0), SVC(C=C))
+    model.fit(X, y)
+    print(f"fit {X.shape}, {time.time() - start:.0f}s")
+
+    joblib.dump(model, cards.MODEL_PATH)
+    print(f"saved {cards.MODEL_PATH}")
+
+    recognizer = cards.CardsClassic(load_classes("cards"))
+    recognizer.save_steps = False
+    valid = load_split("cards", "valid")
+    preds = run(delayed(recognizer.predict)(s.load_image()) for s in valid)
+    m = compute_metrics([s.label for s in valid], [p.label for p in preds], load_classes("cards"))
+    print(f"valid accuracy {m['accuracy']:.3f}, macro F1 {m['macro_f1']:.3f}, {time.time() - start:.0f}s")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train a classical recognizer on the train split")
-    parser.add_argument("--task", choices=["rps"], required=True)
+    parser.add_argument("--task", choices=["rps", "cards"], required=True)
     parser.add_argument("--variant", choices=["global", "detector"], default="global")
-    parser.add_argument("--C", type=float, default=10, help="SVM regularization")
-    parser.add_argument("--jobs", type=int, default=4, help="parallel workers for the detector")
+    parser.add_argument("--C", type=float, help="SVM regularization, default 10 for rps and 3 for cards")
+    parser.add_argument("--pca", type=int, default=300, help="PCA components, cards only")
+    parser.add_argument("--jobs", type=int, default=4, help="parallel workers for the detector and cards")
     args = parser.parse_args()
 
-    if args.variant == "detector":
-        train_rps_detector(args.C, args.jobs)
+    if args.task == "cards":
+        train_cards(args.C or 3, args.pca, args.jobs)
+    elif args.variant == "detector":
+        train_rps_detector(args.C or 10, args.jobs)
     else:
-        train_rps(args.C)
+        train_rps(args.C or 10)
 
 
 if __name__ == "__main__":
