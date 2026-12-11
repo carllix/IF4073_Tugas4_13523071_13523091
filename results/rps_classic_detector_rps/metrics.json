@@ -1,0 +1,33 @@
+{
+  "task": "rps",
+  "method": "classic",
+  "variant": "detector",
+  "split": "rps",
+  "images": 45,
+  "accuracy": 0.4444,
+  "macro_f1": 0.4096,
+  "failed": 0,
+  "mean_time_ms": 304.7,
+  "by_condition": {
+    "background": {
+      "images": 9,
+      "correct": 2
+    },
+    "dark": {
+      "images": 9,
+      "correct": 6
+    },
+    "noface": {
+      "images": 9,
+      "correct": 4
+    },
+    "normal": {
+      "images": 9,
+      "correct": 5
+    },
+    "rotate": {
+      "images": 9,
+      "correct": 3
+    }
+  }
+}

@@ -9,6 +9,8 @@ from src.core.dataset import TASKS, data_yaml
 from src.recognizers import MODELS_DIR
 
 RUNS_DIR = Path(__file__).resolve().parent / "runs"
+# mirrored rank/suit glyphs never appear on a real card
+AUGMENT = {"rps": {}, "cards": {"fliplr": 0.0}}
 
 
 def default_device() -> str:
@@ -22,7 +24,7 @@ def default_device() -> str:
 def main():
     parser = argparse.ArgumentParser(description="Fine-tune a pretrained YOLO model on one task")
     parser.add_argument("--task", choices=TASKS, required=True)
-    parser.add_argument("--model", default="yolo26n.pt", help="general pretrained weights (COCO)")
+    parser.add_argument("--model", default="yolo11n.pt", help="general pretrained weights (COCO)")
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=16)
@@ -45,6 +47,7 @@ def main():
         name=name,
         exist_ok=True,
         seed=0,
+        **AUGMENT[args.task],
     )
 
     best = Path(model.trainer.save_dir) / "weights" / "best.pt"

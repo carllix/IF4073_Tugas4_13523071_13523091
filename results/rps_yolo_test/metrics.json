@@ -1,0 +1,16 @@
+{
+  "task": "rps",
+  "method": "yolo",
+  "variant": null,
+  "split": "test",
+  "images": 69,
+  "accuracy": 0.913,
+  "macro_f1": 0.9262,
+  "failed": 2,
+  "mean_time_ms": 38.21,
+  "conf": 0.25,
+  "iou": 0.5,
+  "weights": "models/yolo_rps.pt",
+  "map50": 0.8928,
+  "map50_95": 0.6005
+}
