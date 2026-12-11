@@ -1,0 +1,36 @@
+{
+  "task": "rps",
+  "method": "yolo",
+  "variant": null,
+  "split": "rps",
+  "images": 45,
+  "accuracy": 0.8222,
+  "macro_f1": 0.8372,
+  "failed": 2,
+  "mean_time_ms": 40.11,
+  "conf": 0.25,
+  "iou": 0.5,
+  "weights": "models/yolo_rps.pt",
+  "by_condition": {
+    "background": {
+      "images": 9,
+      "correct": 8
+    },
+    "dark": {
+      "images": 9,
+      "correct": 7
+    },
+    "noface": {
+      "images": 9,
+      "correct": 5
+    },
+    "normal": {
+      "images": 9,
+      "correct": 9
+    },
+    "rotate": {
+      "images": 9,
+      "correct": 8
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "task": "cards",
+  "method": "yolo",
+  "variant": null,
+  "split": "test",
+  "images": 520,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "failed": 0,
+  "mean_time_ms": 48.95,
+  "conf": 0.25,
+  "iou": 0.7,
+  "weights": "models/yolo_cards.pt",
+  "map50": 1.0,
+  "map50_95": 0.9992
+}
