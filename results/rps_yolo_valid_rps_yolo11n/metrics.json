@@ -1,0 +1,15 @@
+{
+  "task": "rps",
+  "method": "yolo",
+  "split": "valid",
+  "images": 138,
+  "accuracy": 0.971,
+  "macro_f1": 0.9746,
+  "failed": 1,
+  "mean_time_ms": 24.94,
+  "conf": 0.25,
+  "iou": 0.7,
+  "weights": "runs/rps_yolo11n/weights/best.pt",
+  "map50": 0.9869,
+  "map50_95": 0.6903
+}

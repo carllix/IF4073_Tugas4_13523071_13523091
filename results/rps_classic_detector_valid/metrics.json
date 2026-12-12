@@ -1,0 +1,11 @@
+{
+  "task": "rps",
+  "method": "classic",
+  "variant": "detector",
+  "split": "valid",
+  "images": 138,
+  "accuracy": 0.7609,
+  "macro_f1": 0.7605,
+  "failed": 0,
+  "mean_time_ms": 194.36
+}
