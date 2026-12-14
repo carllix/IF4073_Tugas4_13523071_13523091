@@ -30,8 +30,8 @@ PIPELINES = {
     "rps_detector": "Viola-Jones face, sliding-window HOG + linear SVM for hand windows, "
     "face-based filter, RBF SVM rescoring.",
     "rps_yolo": "YOLO11n fine-tuned on the train split. Highest-confidence box is the prediction.",
-    "cards_classic": "White + flat HSV mask, morphology, largest card contour, perspective warp, HOG + ink colour "
-    "of both index corners and a coarse HOG of the card, PCA, RBF SVM.",
+    "cards_classic": "White + flat HSV mask, morphology, largest card contour, perspective warp to 200×300, "
+    "coarse HOG of the whole card, PCA, RBF SVM.",
     "cards_yolo": "YOLO11n fine-tuned on the train split. Highest-confidence box is the prediction.",
     "live_rps": "YOLO on every webcam frame. Thresholds apply immediately, the camera index on the next start.",
     "live_cards": "YOLO on every webcam frame. Thresholds apply immediately, the camera index on the next start.",
