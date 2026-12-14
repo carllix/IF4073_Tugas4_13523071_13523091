@@ -6,50 +6,27 @@ import numpy as np
 from skimage.exposure import rescale_intensity
 from skimage.feature import hog
 
-from src.cards.preprocess import CARD_SIZE, corner_crops, locate, resize, warp_card
+from src.cards.preprocess import CARD_SIZE, locate, resize, warp_card
 from src.core.base import Prediction, Recognizer
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "cards_classic.joblib"
-INDEX_SIZE = (32, 80)  # width, height
-CARD_HOG_SIZE = (64, 96)
-CELL = 8
-CARD_CELL = 16
+HOG_SIZE = (64, 96)  # width, height
+CELL = 16
 BINS = 9
 # chosen on train, checked on valid
 MASK_PARAMS = {"sat_max": 15, "val_min": 130, "std_max": 3.0, "close": 9, "open_": 21}
 
-hog_descriptor = cv2.HOGDescriptor(INDEX_SIZE, (2 * CELL, 2 * CELL), (CELL, CELL), (CELL, CELL), BINS)
-card_hog = cv2.HOGDescriptor(
-    CARD_HOG_SIZE, (2 * CARD_CELL, 2 * CARD_CELL), (CARD_CELL, CARD_CELL), (CARD_CELL, CARD_CELL), BINS
-)
+hog_descriptor = cv2.HOGDescriptor(HOG_SIZE, (2 * CELL, 2 * CELL), (CELL, CELL), (CELL, CELL), BINS)
 
 
-def index_gray(crop: np.ndarray) -> np.ndarray:
-    small = cv2.resize(crop, INDEX_SIZE, interpolation=cv2.INTER_AREA)
+def card_gray(card: np.ndarray) -> np.ndarray:
+    small = cv2.resize(card, HOG_SIZE, interpolation=cv2.INTER_AREA)
     return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
 
 
-def color_features(crop: np.ndarray) -> np.ndarray:
-    # red vs dark ink, hog is grayscale only
-    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-    red = ((hsv[..., 0] < 10) | (hsv[..., 0] > 170)) & (hsv[..., 1] > 80)
-    dark = (hsv[..., 2] < 200) & ~red
-    return np.array([red.mean(), dark.mean()], np.float32) * 10
-
-
-def extract_features(crop: np.ndarray, card: np.ndarray) -> np.ndarray:
-    gray = cv2.cvtColor(cv2.resize(card, CARD_HOG_SIZE, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
-    return np.concatenate([
-        hog_descriptor.compute(index_gray(crop)).ravel(),
-        color_features(crop),
-        card_hog.compute(gray).ravel(),
-    ])
-
-
-def card_features(card: np.ndarray) -> np.ndarray:
-    # one row per corner, the card is turned so that corner is top-left
-    turned = cv2.rotate(card, cv2.ROTATE_180)
-    return np.stack([extract_features(crop, view) for crop, view in zip(corner_crops(card), (card, turned))])
+def extract_features(card: np.ndarray) -> np.ndarray:
+    # coarse hog of the whole card: index, pips and court art in one vector
+    return hog_descriptor.compute(card_gray(card)).ravel()
 
 
 def hog_image(gray: np.ndarray) -> np.ndarray:
@@ -82,8 +59,7 @@ class CardsClassic(Recognizer):
         else:
             card = warp_card(small, corners)
 
-        # both corners vote
-        scores = self.model.decision_function(card_features(card)).sum(0)
+        scores = self.model.decision_function([extract_features(card)])[0]
         best = int(np.argmax(scores))
         pred = Prediction(label=str(self.model.classes_[best]), confidence=float(softmax(scores)[best]))
         if corners is not None:
@@ -94,10 +70,9 @@ class CardsClassic(Recognizer):
             pred.steps["Card mask"] = mask
             pred.steps["Detected card"] = self.draw_card(small, corners)
             pred.steps["Warped card"] = card
-            top, bottom = corner_crops(card)
-            gap = np.full((top.shape[0], 4, 3), 255, np.uint8)
-            pred.steps["Index corners"] = np.hstack([top, gap, bottom])
-            pred.steps["HOG (index)"] = hog_image(index_gray(top))
+            gray = card_gray(card)
+            pred.steps["Grayscale 64x96"] = gray
+            pred.steps["HOG"] = hog_image(gray)
         return pred
 
     @staticmethod

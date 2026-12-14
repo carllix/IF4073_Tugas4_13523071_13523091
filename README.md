@@ -43,7 +43,7 @@ The GUI takes an input image, lets you pick the problem and the method, and show
 
 | Method | Pipeline |
 | --- | --- |
-| Classical | HSV mask of the white, flat card face, morphology, largest card-shaped contour, perspective warp to 200×300, HOG + ink colour of both rank/suit corners and a coarse HOG of the whole card, PCA + RBF SVM, the two corners vote |
+| Classical | HSV mask of the white, flat card face, morphology, largest card-shaped contour, perspective warp to 200×300, coarse HOG of the whole card (64×96, 16×16 cells), PCA + RBF SVM |
 | YOLO | YOLO11n (COCO pretrained) fine-tuned on the train split without horizontal flips, one box for the whole card with one of 52 labels |
 
 **Real-time (bonus)**
@@ -177,11 +177,11 @@ Each run is saved to `runs/<task>_<model>/`. The train split updates the weights
 uv run train_classic.py --task rps                      # global HOG, saves models/rps_classic.joblib
 uv run train_classic.py --task rps --C 3                # another SVM regularization
 uv run train_classic.py --task rps --variant detector   # HOG detector, saves models/rps_detector.joblib (~12 min)
-uv run train_classic.py --task cards                    # cards, saves models/cards_classic.joblib (~5 min)
-uv run train_classic.py --task cards --C 10 --pca 200   # another SVM regularization / PCA size
+uv run train_classic.py --task cards                    # cards, saves models/cards_classic.joblib (~2 min)
+uv run train_classic.py --task cards --C 3 --pca 100    # another SVM regularization / PCA size
 ```
 
-The models are fitted on the train split only (horizontal flips and, for the detector, shifted hand boxes as augmentation, plus hard negative mining; for cards, both index corners of every card). The scaler and PCA are fitted on train too. The valid accuracy is printed to compare settings.
+The models are fitted on the train split only (horizontal flips and, for the detector, shifted hand boxes as augmentation, plus hard negative mining; for cards, every warped card and its 180° turn). The scaler and PCA are fitted on train too. The valid accuracy is printed to compare settings.
 
 For cards, `train_yolo.py` turns off horizontal flips, since a mirrored card shows mirrored rank and suit glyphs that never appear on a real card.
 

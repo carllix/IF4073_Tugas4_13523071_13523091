@@ -171,8 +171,9 @@ def train_cards(C: float, pca: int, jobs: int):
     train = run(delayed(card_sample)(s) for s in load_split("cards", "train"))
     print(f"train cards localized {np.mean([found for _, found in train]):.3f}, {time.time() - start:.0f}s")
 
-    # both corners are samples
-    X = np.vstack(run(delayed(cards.card_features)(card) for card, _ in train))
+    # a warped card can come out upside down, so the 180 degree turn is added as a second sample
+    cards_train = [view for card, _ in train for view in (card, cv2.rotate(card, cv2.ROTATE_180))]
+    X = np.array(run(delayed(cards.extract_features)(card) for card in cards_train))
     y = np.repeat([s.label for s in load_split("cards", "train")], 2)
     model = make_pipeline(StandardScaler(), PCA(pca, random_state=0), SVC(C=C))
     model.fit(X, y)
@@ -193,13 +194,13 @@ def main():
     parser = argparse.ArgumentParser(description="Train a classical recognizer on the train split")
     parser.add_argument("--task", choices=["rps", "cards"], required=True)
     parser.add_argument("--variant", choices=["global", "detector"], default="global")
-    parser.add_argument("--C", type=float, help="SVM regularization, default 10 for rps and 3 for cards")
-    parser.add_argument("--pca", type=int, default=300, help="PCA components, cards only")
+    parser.add_argument("--C", type=float, help="SVM regularization, default 10 for rps and 1 for cards")
+    parser.add_argument("--pca", type=int, default=50, help="PCA components, cards only")
     parser.add_argument("--jobs", type=int, default=4, help="parallel workers for the detector and cards")
     args = parser.parse_args()
 
     if args.task == "cards":
-        train_cards(args.C or 3, args.pca, args.jobs)
+        train_cards(args.C or 1, args.pca, args.jobs)
     elif args.variant == "detector":
         train_rps_detector(args.C or 10, args.jobs)
     else:

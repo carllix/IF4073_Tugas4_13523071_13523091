@@ -2,7 +2,6 @@ import cv2
 import numpy as np
 
 CARD_SIZE = (200, 300)  # width, height
-CORNER = (36, 84)  # rank + suit index crop
 MAX_SIDE = 700
 
 
@@ -100,12 +99,6 @@ def warp_card(image: np.ndarray, corners: np.ndarray, size=CARD_SIZE) -> np.ndar
     dst = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
     M = cv2.getPerspectiveTransform(order_corners(corners), dst)
     return cv2.warpPerspective(image, M, size, flags=cv2.INTER_AREA)
-
-
-def corner_crops(card: np.ndarray) -> list[np.ndarray]:
-    # top-left and bottom-right index, the card looks the same after a 180 turn
-    cw, ch = CORNER
-    return [card[:ch, :cw], cv2.rotate(card, cv2.ROTATE_180)[:ch, :cw]]
 
 
 def resize(image: np.ndarray) -> tuple[np.ndarray, float]:
