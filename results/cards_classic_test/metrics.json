@@ -4,8 +4,8 @@
   "variant": null,
   "split": "test",
   "images": 520,
-  "accuracy": 0.9788,
-  "macro_f1": 0.9788,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
   "failed": 0,
-  "mean_time_ms": 28.47
+  "mean_time_ms": 30.34
 }
