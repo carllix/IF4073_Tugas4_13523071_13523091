@@ -1,0 +1,37 @@
+{
+  "task": "cards",
+  "method": "classic",
+  "variant": null,
+  "split": "cards",
+  "images": 40,
+  "accuracy": 0.05,
+  "macro_f1": 0.0077,
+  "failed": 0,
+  "mean_time_ms": 49.23,
+  "by_condition": {
+    "background": {
+      "images": 8,
+      "correct": 1
+    },
+    "blur": {
+      "images": 1,
+      "correct": 0
+    },
+    "far": {
+      "images": 7,
+      "correct": 0
+    },
+    "normal": {
+      "images": 8,
+      "correct": 1
+    },
+    "occluded": {
+      "images": 8,
+      "correct": 0
+    },
+    "rotate": {
+      "images": 8,
+      "correct": 0
+    }
+  }
+}
