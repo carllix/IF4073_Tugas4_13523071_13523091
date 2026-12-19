@@ -14,7 +14,7 @@ HOG_SIZE = (64, 96)  # width, height
 CELL = 16
 BINS = 9
 # chosen on train, checked on valid
-MASK_PARAMS = {"sat_max": 15, "val_min": 130, "std_max": 3.0, "close": 9, "open_": 21}
+MASK_PARAMS = {"sat_max": 80, "val_min": 130, "std_max": 3.0, "close": 13, "open_": 21}
 
 hog_descriptor = cv2.HOGDescriptor(HOG_SIZE, (2 * CELL, 2 * CELL), (CELL, CELL), (CELL, CELL), BINS)
 

@@ -13,10 +13,10 @@ def local_std(gray: np.ndarray, window: int = 5) -> np.ndarray:
 
 def card_mask(
     image: np.ndarray,
-    sat_max: int = 15,
+    sat_max: int = 80,
     val_min: int = 130,
     std_max: float = 3,
-    close: int = 9,
+    close: int = 13,
     open_: int = 21,
     hulls: bool = False,
 ) -> np.ndarray:
