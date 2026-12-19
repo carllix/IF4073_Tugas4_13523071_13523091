@@ -1,0 +1,11 @@
+{
+  "task": "cards",
+  "method": "classic",
+  "variant": null,
+  "split": "valid",
+  "images": 1040,
+  "accuracy": 0.9981,
+  "macro_f1": 0.9981,
+  "failed": 0,
+  "mean_time_ms": 16.43
+}

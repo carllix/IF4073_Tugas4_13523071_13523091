@@ -3,37 +3,25 @@
   "method": "yolo",
   "variant": null,
   "split": "cards",
-  "images": 40,
-  "accuracy": 0.425,
-  "macro_f1": 0.0797,
+  "images": 25,
+  "accuracy": 0.72,
+  "macro_f1": 0.1308,
   "failed": 4,
-  "mean_time_ms": 58.53,
+  "mean_time_ms": 22.13,
   "conf": 0.25,
   "iou": 0.7,
   "weights": "models/yolo_cards.pt",
   "by_condition": {
     "background": {
-      "images": 8,
-      "correct": 3
-    },
-    "blur": {
-      "images": 1,
-      "correct": 1
-    },
-    "far": {
-      "images": 7,
-      "correct": 1
+      "images": 9,
+      "correct": 6
     },
     "normal": {
-      "images": 8,
-      "correct": 5
+      "images": 7,
+      "correct": 6
     },
     "occluded": {
-      "images": 8,
-      "correct": 1
-    },
-    "rotate": {
-      "images": 8,
+      "images": 9,
       "correct": 6
     }
   }

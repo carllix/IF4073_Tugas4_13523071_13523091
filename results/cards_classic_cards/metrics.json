@@ -3,34 +3,22 @@
   "method": "classic",
   "variant": null,
   "split": "cards",
-  "images": 40,
-  "accuracy": 0.05,
-  "macro_f1": 0.0077,
+  "images": 25,
+  "accuracy": 0.12,
+  "macro_f1": 0.0321,
   "failed": 0,
-  "mean_time_ms": 49.23,
+  "mean_time_ms": 14.35,
   "by_condition": {
     "background": {
-      "images": 8,
-      "correct": 1
+      "images": 9,
+      "correct": 3
     },
-    "blur": {
-      "images": 1,
-      "correct": 0
-    },
-    "far": {
+    "normal": {
       "images": 7,
       "correct": 0
     },
-    "normal": {
-      "images": 8,
-      "correct": 1
-    },
     "occluded": {
-      "images": 8,
-      "correct": 0
-    },
-    "rotate": {
-      "images": 8,
+      "images": 9,
       "correct": 0
     }
   }
