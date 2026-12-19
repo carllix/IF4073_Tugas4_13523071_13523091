@@ -7,7 +7,7 @@
   "accuracy": 0.8222,
   "macro_f1": 0.8372,
   "failed": 2,
-  "mean_time_ms": 40.11,
+  "mean_time_ms": 24.29,
   "conf": 0.25,
   "iou": 0.5,
   "weights": "models/yolo_rps.pt",

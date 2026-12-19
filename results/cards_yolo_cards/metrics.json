@@ -7,7 +7,7 @@
   "accuracy": 0.72,
   "macro_f1": 0.1308,
   "failed": 4,
-  "mean_time_ms": 22.13,
+  "mean_time_ms": 19.42,
   "conf": 0.25,
   "iou": 0.7,
   "weights": "models/yolo_cards.pt",

@@ -7,5 +7,5 @@
   "accuracy": 0.7391,
   "macro_f1": 0.7384,
   "failed": 0,
-  "mean_time_ms": 478.76
+  "mean_time_ms": 228.27
 }

@@ -7,7 +7,7 @@
   "accuracy": 0.4444,
   "macro_f1": 0.4096,
   "failed": 0,
-  "mean_time_ms": 304.7,
+  "mean_time_ms": 203.12,
   "by_condition": {
     "background": {
       "images": 9,
